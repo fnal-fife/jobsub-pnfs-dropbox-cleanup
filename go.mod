@@ -1,6 +1,6 @@
 module github.com/fnal-fife/jobsub-pnfs-dropbox-cleanup
 
-go 1.26
+go 1.27.5
 
 require (
 	github.com/grafana/loki-client-go v0.0.0-20240913122146-e119d400c3a5

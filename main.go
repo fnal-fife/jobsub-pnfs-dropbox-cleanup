@@ -110,6 +110,7 @@ func setFlags() *flag.FlagSet {
 	f.StringP("config", "c", defaultConfigFilePath, fmt.Sprintf("Config file to load (default: %s)", defaultConfigFilePath))
 	f.BoolP("debug", "d", false, "Enable debug logging")
 	f.BoolP("help", "h", false, "Print help and exit")
+	f.BoolP("no-loki", "n", false, "Disable Loki logging") // Temporary.  The eventual goal is to offboard the functionality entirely from this service
 	f.BoolP("test", "t", false, "Run in test mode (no actual deletions)")
 	f.Bool("version", false, "Print version information and exit")
 
@@ -183,12 +184,16 @@ func main() {
 		if k.Bool("debug") {
 			logLevel = slog.LevelDebug
 		}
-		logger, logCleanup = setLoggingWithLoki(logLevel) // The returned *slog.Logger gets assigned to our global logger
+
+		logger = slog.Default()
+		if noLoki, _ := f.GetBool("no-loki"); !noLoki {
+			logger, logCleanup = setLoggingWithLoki(logLevel) // The returned *slog.Logger gets assigned to our global logger
+			defer logCleanup()
+		}
 
 		funcLogger := logger.With("caller", "main.main")
 		funcLogger.Info("Initialized logging")
 		funcLogger.Debug("Debug logging enabled")
-		defer logCleanup()
 
 		// Set up metrics pusher
 		pusher = push.New(k.String("prometheus.pushURL"), k.String("service")).Gatherer(metricsRegistry)

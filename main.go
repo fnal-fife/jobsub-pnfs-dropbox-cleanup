@@ -185,7 +185,10 @@ func main() {
 			logLevel = slog.LevelDebug
 		}
 
-		logger = slog.Default()
+		logger = slog.New(
+			slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
+				Level: logLevel,
+			}))
 		if noLoki, _ := f.GetBool("no-loki"); !noLoki {
 			logger, logCleanup = setLoggingWithLoki(logLevel) // The returned *slog.Logger gets assigned to our global logger
 			defer logCleanup()

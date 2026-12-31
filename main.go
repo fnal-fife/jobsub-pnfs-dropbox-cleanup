@@ -14,15 +14,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/grafana/loki-client-go/loki"
 	"github.com/knadh/koanf/parsers/yaml"
 	"github.com/knadh/koanf/providers/file"
 	"github.com/knadh/koanf/providers/posflag"
 	"github.com/knadh/koanf/v2"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/push"
-	slogloki "github.com/samber/slog-loki/v3"
-	slogmulti "github.com/samber/slog-multi"
 	flag "github.com/spf13/pflag"
 )
 
@@ -110,34 +107,10 @@ func setFlags() *flag.FlagSet {
 	f.StringP("config", "c", defaultConfigFilePath, fmt.Sprintf("Config file to load (default: %s)", defaultConfigFilePath))
 	f.BoolP("debug", "d", false, "Enable debug logging")
 	f.BoolP("help", "h", false, "Print help and exit")
-	f.BoolP("no-loki", "n", false, "Disable Loki logging") // Temporary.  The eventual goal is to offboard the functionality entirely from this service
 	f.BoolP("test", "t", false, "Run in test mode (no actual deletions)")
 	f.Bool("version", false, "Print version information and exit")
 
 	return f
-}
-
-func setLoggingWithLoki(logLevel slog.Leveler) (initLogger *slog.Logger, cleanup func()) {
-	// Set up fanout logger that logs to stdout and loki
-	lokiConfig, _ := loki.NewDefaultConfig(k.String("loki.url"))
-	lokiClient, _ := loki.New(lokiConfig)
-	// We don't need to wrap this in a sync.Once to handle the error condition when run() is called below, because Stop()
-	// already has its own sync.Once.  Thus, we can safely call or defer the call to Stop() as many times as we want
-	cleanup = func() {
-		lokiClient.Stop() // Stop the Loki client to send logs
-	}
-
-	initLogger = slog.New(slogmulti.Fanout(
-		slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
-			Level: logLevel,
-		}),
-		slogloki.Option{Level: logLevel, Client: lokiClient}.NewLokiHandler()),
-	)
-	initLogger = initLogger.
-		With("environment", k.String("loki.environment")).
-		With("service", k.String("service"))
-
-	return initLogger, cleanup
 }
 
 func main() {
@@ -179,7 +152,6 @@ func main() {
 	var exitCode int
 	func() {
 		// Set up logging
-		var logCleanup func()
 		logLevel := slog.LevelInfo
 		if k.Bool("debug") {
 			logLevel = slog.LevelDebug
@@ -189,10 +161,6 @@ func main() {
 			slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
 				Level: logLevel,
 			}))
-		if noLoki, _ := f.GetBool("no-loki"); !noLoki {
-			logger, logCleanup = setLoggingWithLoki(logLevel) // The returned *slog.Logger gets assigned to our global logger
-			defer logCleanup()
-		}
 
 		funcLogger := logger.With("caller", "main.main")
 		funcLogger.Info("Initialized logging")

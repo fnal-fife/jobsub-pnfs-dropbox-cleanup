@@ -30,9 +30,5 @@ vault:
   vaultTokenAgeCutoff: "168h" # 7 days
   minVaultTokenTimeLeft: "72h" # 3 days
 
-loki:
-  url: "http://localhost:3100/loki/api/v1/push"
-  environment: "dev"
-
 prometheus:
   pushURL: "http://localhost:9091"

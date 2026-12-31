@@ -169,8 +169,10 @@ func main() {
 		// Set up metrics pusher
 		pusher = push.New(k.String("prometheus.pushURL"), k.String("service")).Gatherer(metricsRegistry)
 		defer func() {
-			// Push metrics to the Prometheus push gateway
-			if err := pusher.Push(); err != nil {
+			// Push metrics to the Prometheus pushgateway with 10s timeout
+			pushCtx, pushCancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer pushCancel()
+			if err := pusher.PushContext(pushCtx); err != nil {
 				funcLogger.Error("error pushing metrics to Prometheus push gateway", "error", err)
 			}
 			funcLogger.Debug("Pushed metrics to Prometheus push gateway", "pushURL", k.String("prometheus.pushURL"))
